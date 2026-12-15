@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { mockOffers } from '@/services/mock'
+import { USE_MOCK_FALLBACK, fetchOffers, type OfferCoupon } from '@/services/api'
+import { mockOffers, type Offer } from '@/services/mock'
 import { useBookingStore } from '@/stores/booking'
 import { useToastStore } from '@/stores/toast'
 import { formatDateShort } from '@/utils/format'
@@ -12,10 +13,45 @@ const router = useRouter()
 const booking = useBookingStore()
 const toast = useToastStore()
 
+const GRADIENTS = [
+  'linear-gradient(135deg,#70000e,#b12a2e)',
+  'linear-gradient(135deg,#003468,#134b8a)',
+  'linear-gradient(135deg,#80561a,#fec47e)',
+  'linear-gradient(135deg,#6d28d9,#9333ea)',
+]
+
+function mapOffer(c: OfferCoupon, i: number): Offer {
+  const value = Number(c.discountValue) || 0
+  return {
+    id: String(c.id),
+    title: c.title || c.code,
+    route: c.description ?? '',
+    discountLabel: c.discountType === 'percentage' ? `خصم ${value}%` : `خصم ${value} ج.م`,
+    detail: c.description ?? '',
+    code: c.code,
+    validUntil: c.validUntil ? String(c.validUntil).slice(0, 10) : '',
+    category: 'العام',
+    icon: 'local_offer',
+    gradient: GRADIENTS[i % GRADIENTS.length] ?? GRADIENTS[0]!,
+  }
+}
+
+const offers = ref<Offer[]>(USE_MOCK_FALLBACK ? [...mockOffers] : [])
+const offersError = ref(false)
+
+onMounted(async () => {
+  try {
+    const rows = await fetchOffers()
+    offers.value = rows.map(mapOffer)
+  } catch {
+    if (!USE_MOCK_FALLBACK) offersError.value = true
+  }
+})
+
 const category = ref('الكل')
-const categories = ['الكل', ...new Set(mockOffers.map((o) => o.category))]
+const categories = computed(() => ['الكل', ...new Set(offers.value.map((o) => o.category))])
 const visible = computed(() =>
-  category.value === 'الكل' ? mockOffers : mockOffers.filter((o) => o.category === category.value),
+  category.value === 'الكل' ? offers.value : offers.value.filter((o) => o.category === category.value),
 )
 
 async function copyCode(code: string): Promise<void> {
@@ -39,14 +75,15 @@ function applyOffer(code: string): void {
     <AppHeader />
     <div class="head">
       <h1>العروض والخصومات</h1>
-      <p class="muted sub"><span class="tnum">{{ mockOffers.length }}</span> أكواد نشطة — انسخ كود الخط وأضفه في خانة كود الخصم عند حجز تذكرتك</p>
+      <p class="muted sub"><span class="tnum">{{ offers.length }}</span> أكواد نشطة — انسخ كود الخط وأضفه في خانة كود الخصم عند حجز تذكرتك</p>
+      <p v-if="offersError" class="muted sub">تعذر تحميل العروض — تحقق من الاتصال وحاول مجدداً</p>
     </div>
 
     <div class="chip-row no-scrollbar" role="tablist" aria-label="تصنيفات العروض">
       <button
         v-for="c in categories" :key="c" type="button" class="chip" role="tab"
         :aria-selected="category === c" :class="{ active: category === c }" @click="category = c"
-      >{{ c }}<span v-if="c !== 'الكل'" class="tnum">({{ mockOffers.filter((o) => o.category === c).length }})</span></button>
+      >{{ c }}<span v-if="c !== 'الكل'" class="tnum">({{ offers.filter((o) => o.category === c).length }})</span></button>
     </div>
 
     <article v-for="offer in visible" :key="offer.id" class="card offer-card">

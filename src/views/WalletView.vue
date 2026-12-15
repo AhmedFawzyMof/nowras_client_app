@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAccountStore } from '@/stores/account'
 import { useAuthStore } from '@/stores/auth'
@@ -25,16 +25,15 @@ function txIconClass(kind: string): string {
   return kind === 'refund' ? 'in' : kind === 'payment' ? 'out' : 'top'
 }
 
+onMounted(() => {
+  if (auth.signedIn) void account.loadWallet()
+})
+
 function confirmTopup(): void {
-  const amount = customAmount.value ? Number(customAmount.value) : topupAmount.value
-  if (!amount || amount <= 0) {
-    toast.show('اختر مبلغ الشحن', 'add_card')
-    return
-  }
-  account.topUp(amount)
+  // No wallet top-up endpoint in the mobile API yet — do not fake a balance change.
   topupOpen.value = false
   customAmount.value = ''
-  toast.show(`تم شحن ${formatPrice(amount)} إلى محفظتك بنجاح`)
+  toast.show('شحن المحفظة غير متاح حالياً', 'add_card')
 }
 </script>
 

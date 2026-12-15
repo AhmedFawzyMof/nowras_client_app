@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBookingStore, type PaymentMethod } from '@/stores/booking'
 import { useAccountStore } from '@/stores/account'
+import { useToastStore } from '@/stores/toast'
+import { ApiError, USE_MOCK_FALLBACK, createBooking } from '@/services/api'
 import { addMinutesToTime, formatDateAr, formatPrice } from '@/utils/format'
 import FlowHeader from '@/components/FlowHeader.vue'
 import BookingStepper from '@/components/BookingStepper.vue'
@@ -12,18 +14,18 @@ import MsIcon from '@/components/MsIcon.vue'
 const router = useRouter()
 const booking = useBookingStore()
 const account = useAccountStore()
+const toast = useToastStore()
 
 const processing = ref(false)
 const appleSheet = ref(false)
 
 const isParcel = computed(() => booking.mode === 'parcel')
-const walletShort = computed(() => booking.total - account.walletBalance)
-const walletOk = computed(() => walletShort.value <= 0)
-const canConfirm = computed(() => booking.paymentMethod !== 'wallet' || walletOk.value)
 
+// Wallet payment is not offered: the mobile booking API does not debit the
+// wallet (see plan §6) — card/cash only until that path is verified.
+// Apple Pay maps to `card` server-side (backend rejects apple_pay by default).
 const methods: { id: PaymentMethod; icon: string; title: string; sub: string; badge?: string }[] = [
   { id: 'applepay', icon: 'smartphone', title: 'Apple Pay', sub: 'بطاقة •••• 7500', badge: 'محفظة إلكترونية' },
-  { id: 'wallet', icon: 'account_balance_wallet', title: 'محفظة النورس', sub: '' },
   { id: 'cash', icon: 'payments', title: 'الدفع بالمحطة — كاش', sub: 'ادفع نقداً في المحطة خلال ساعتين' },
   { id: 'card', icon: 'credit_card', title: 'بطاقات ووسائل دفع أخرى', sub: 'بطاقة •••• 7500' },
 ]
@@ -34,7 +36,6 @@ onMounted(() => {
 })
 
 function methodSub(id: PaymentMethod): string {
-  if (id === 'wallet') return `الرصيد ${formatPrice(account.walletBalance)}`
   return methods.find((m) => m.id === id)?.sub ?? ''
 }
 
@@ -46,43 +47,70 @@ function confirm(): void {
   void completePayment()
 }
 
+function mockComplete(): void {
+  // Dev/demo path only (VITE_USE_MOCK_FALLBACK=1 without real stop ids) + parcels,
+  // which have no mobile backend endpoint yet.
+  const ticketId = isParcel.value
+    ? `PKG-${Math.floor(10000 + Math.random() * 90000)}`
+    : `HRS-${Math.floor(10000 + Math.random() * 90000)}`
+  booking.lastTicketId = ticketId
+  booking.lastTicketIds = [ticketId]
+  booking.lastTotal = booking.total
+  void router.replace({ name: 'success' })
+}
+
 async function completePayment(): Promise<void> {
   appleSheet.value = false
+  const trip = booking.trip
+
+  if (isParcel.value || !trip) {
+    processing.value = true
+    await new Promise((r) => setTimeout(r, 600))
+    processing.value = false
+    mockComplete()
+    return
+  }
+
+  if (trip.fromStopId == null || trip.toStopId == null) {
+    if (USE_MOCK_FALLBACK) {
+      processing.value = true
+      await new Promise((r) => setTimeout(r, 600))
+      processing.value = false
+      mockComplete()
+    } else {
+      toast.show('بيانات الرحلة غير مكتملة — ارجع واختر رحلة أخرى', 'error')
+    }
+    return
+  }
+
   processing.value = true
-  await new Promise((r) => setTimeout(r, 900))
-  const total = booking.total
-  if (booking.paymentMethod === 'wallet') {
-    account.addTx({
-      id: `w-${Date.now()}`, kind: 'payment',
-      title: isParcel.value ? `شحن طرد ${booking.parcel.carrier?.nameAr ?? ''}` : `دفع تذكرة`,
-      subtitle: isParcel.value ? `${booking.parcel.from} ← ${booking.parcel.to}` : `${booking.trip?.from} ← ${booking.trip?.to}`,
-      amount: -total, date: new Date().toISOString().slice(0, 10),
+  try {
+    const res = await createBooking({
+      scheduleId: trip.scheduleId,
+      travelDate: trip.date,
+      fromStopId: trip.fromStopId,
+      toStopId: trip.toStopId,
+      seatNumbers: booking.selectedSeatNumbers,
+      couponCode: booking.promoCode || undefined,
+      paymentMethod: booking.paymentMethod === 'cash' ? 'cash' : 'card',
     })
+    booking.lastTicketIds = res.tickets.map((t) => t.ticketNumber)
+    booking.lastTicketId = res.tickets[0]?.ticketNumber ?? String(res.bookingId)
+    booking.lastTotal = res.total
+    void account.loadAll()
+    void router.replace({ name: 'success' })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) {
+      toast.show('المقاعد المختارة لم تعد متاحة — اختر مقاعد أخرى', 'event_seat')
+      void router.replace({ name: 'seats' })
+    } else if (e instanceof ApiError && e.status === 0) {
+      toast.show(e.message, 'error')
+    } else {
+      toast.show(e instanceof Error ? e.message : 'تعذر إتمام الحجز — حاول مرة أخرى', 'error')
+    }
+  } finally {
+    processing.value = false
   }
-  if (!isParcel.value && booking.trip) {
-    const ticketId = `HRS-${Math.floor(10000 + Math.random() * 90000)}`
-    booking.lastTicketId = ticketId
-    account.addTicket({
-      id: ticketId,
-      from: booking.trip.from, to: booking.trip.to,
-      date: booking.trip.date,
-      departTime: booking.trip.departTime, arriveTime: booking.trip.arriveTime,
-      station: booking.trip.stops[0]?.name ?? booking.trip.fromStation,
-      seats: [...booking.selectedSeatIds],
-      priceEgp: total,
-      status: booking.paymentMethod === 'cash' ? 'unpaid' : 'upcoming',
-      serviceType: booking.trip.serviceType,
-      paymentLabel:
-        booking.paymentMethod === 'applepay' ? 'Apple Pay'
-        : booking.paymentMethod === 'wallet' ? 'محفظة النورس'
-        : booking.paymentMethod === 'cash' ? 'كاش بالمحطة' : 'بطاقة •••• 7500',
-      typeLabel: 'تذكرة ذهاب',
-    })
-  } else {
-    booking.lastTicketId = `PKG-${Math.floor(10000 + Math.random() * 90000)}`
-  }
-  processing.value = false
-  void router.replace({ name: 'success' })
 }
 </script>
 
@@ -125,7 +153,7 @@ async function completePayment(): Promise<void> {
     <div class="methods" role="radiogroup" aria-label="طريقة الدفع">
       <button
         v-for="m in methods" :key="m.id" type="button" class="method card"
-        :class="{ selected: booking.paymentMethod === m.id, disabled: m.id === 'wallet' && !walletOk }"
+        :class="{ selected: booking.paymentMethod === m.id }"
         role="radio" :aria-checked="booking.paymentMethod === m.id"
         @click="booking.paymentMethod = m.id"
       >
@@ -133,9 +161,6 @@ async function completePayment(): Promise<void> {
         <span class="m-body">
           <strong>{{ m.title }}</strong>
           <small class="muted">{{ methodSub(m.id) }}</small>
-          <small v-if="m.id === 'wallet' && !walletOk" class="warn">
-            الرصيد غير كافٍ لهذا الحجز — ينقصك {{ formatPrice(walletShort) }}
-          </small>
           <small v-if="m.id === 'cash'" class="warn">
             لابد من التوجه إلى المحطة والدفع خلال ساعتين، وفي حالة عدم الدفع يتم إيقاف الحساب مؤقتاً
           </small>
@@ -147,15 +172,8 @@ async function completePayment(): Promise<void> {
       </button>
     </div>
 
-    <button
-      v-if="booking.paymentMethod === 'wallet' && !walletOk"
-      class="btn btn-outline btn-block topup-link" type="button" @click="router.push({ name: 'wallet' })"
-    >
-      <MsIcon name="add_card" :size="18" /> اشحن محفظتك أولاً
-    </button>
-
     <div class="sticky-cta">
-      <button class="btn btn-block" type="button" :disabled="processing || !canConfirm" @click="confirm">
+      <button class="btn btn-block" type="button" :disabled="processing" @click="confirm">
         <span v-if="processing" class="spinner" />
         <MsIcon v-else name="lock" :size="18" />
         {{ processing ? 'جاري إتمام الدفع...' : `إتمام الدفع • ${formatPrice(booking.total)}` }}

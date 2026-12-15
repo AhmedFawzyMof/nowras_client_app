@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { fetchStations } from '@/services/api'
+import { USE_MOCK_FALLBACK, fetchStations } from '@/services/api'
 import { mockStations, type UiStation } from '@/services/mock'
 import { useAppStore } from '@/stores/app'
 import { useToastStore } from '@/stores/toast'
@@ -12,7 +12,7 @@ const router = useRouter()
 const appStore = useAppStore()
 const toast = useToastStore()
 
-const stations = ref<UiStation[]>([...mockStations])
+const stations = ref<UiStation[]>(USE_MOCK_FALLBACK ? [...mockStations] : [])
 const city = ref('الكل')
 
 const cities = computed(() => ['الكل', ...new Set(stations.value.map((s) => s.city))])
@@ -34,7 +34,7 @@ onMounted(async () => {
       }))
     }
   } catch {
-    /* mock stations already in place */
+    /* no live data: mock only in dev-fallback mode, empty state otherwise */
   }
 })
 

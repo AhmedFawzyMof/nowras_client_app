@@ -5,8 +5,9 @@ import type { Carrier, SeatInfo, UiTrip } from '@/services/mock'
 export type PaymentMethod = 'applepay' | 'wallet' | 'cash' | 'card'
 export type BookingMode = 'trip' | 'parcel'
 
-export const PREMIUM_FEE = 20
-export const SERVICE_FEE = 10
+/** Backend prices per seat only — no premium/service fees exist server-side. */
+export const PREMIUM_FEE = 0
+export const SERVICE_FEE = 0
 
 export const useBookingStore = defineStore('booking', () => {
   const mode = ref<BookingMode>('trip')
@@ -25,9 +26,16 @@ export const useBookingStore = defineStore('booking', () => {
     carrier: null,
   })
   const lastTicketId = ref('')
+  const lastTicketIds = ref<string[]>([])
+  /** Server-computed total from the booking response (source of truth on Success). */
+  const lastTotal = ref<number | null>(null)
 
   const selectedSeats = computed(() =>
     seats.value.filter((s) => selectedSeatIds.value.includes(s.id)),
+  )
+  /** Backend booking API works in seat numbers, not UI labels (e.g. "3A"). */
+  const selectedSeatNumbers = computed(() =>
+    selectedSeats.value.map((s) => s.seatNumber).sort((a, b) => a - b),
   )
   const premiumCount = computed(() => selectedSeats.value.filter((s) => s.status === 'premium').length)
 
@@ -62,11 +70,14 @@ export const useBookingStore = defineStore('booking', () => {
     discount.value = 0
     paymentMethod.value = 'applepay'
     parcel.value.carrier = null
+    lastTicketId.value = ''
+    lastTicketIds.value = []
+    lastTotal.value = null
   }
 
   return {
     mode, trip, seats, selectedSeatIds, customer, promoCode, discount, paymentMethod, parcel,
-    lastTicketId, selectedSeats, premiumCount, ticketSubtotal, premiumFee, serviceFee, total,
+    lastTicketId, lastTicketIds, lastTotal, selectedSeats, selectedSeatNumbers, premiumCount, ticketSubtotal, premiumFee, serviceFee, total,
     toggleSeat, reset,
   }
 })

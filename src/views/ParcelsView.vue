@@ -77,6 +77,7 @@ function proceedToPayment(): void {
       title="شركات شحن الطرود"
       :subtitle="`${from} ← ${to} • ${type} • ${count} طرد`"
     />
+    <p class="muted" style="margin: 10px 16px 0; font-size: 12px">معاينة تجريبية — خدمة شحن الطرود عبر التطبيق قيد التجهيز ولم تُفعَّل بعد.</p>
 
     <section class="card quote">
       <div class="row-between quote-head">

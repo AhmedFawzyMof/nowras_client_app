@@ -35,6 +35,8 @@ export interface TripStop { name: string; time: string; kind: 'depart' | 'rest' 
 export interface UiTrip {
   key: string
   scheduleId: number
+  fromStopId?: number | null
+  toStopId?: number | null
   from: string
   to: string
   fromStation: string
@@ -156,7 +158,7 @@ export const mockCarriers: Carrier[] = [
   { id: 'c5', nameAr: 'دي إتش إل', nameEn: 'DHL EXPRESS', tag: 'VIP مؤمّن', rating: 4.9, note: 'أولوية شحن جوي وبري سريع', priceEgp: 165, etaLabel: 'توصيل خلال 12 ساعة (نفس اليوم)', etaIcon: 'bolt' },
 ]
 
-export interface SeatInfo { id: string; row: number; col: string; status: 'available' | 'occupied' | 'premium' }
+export interface SeatInfo { id: string; row: number; col: string; seatNumber: number; status: 'available' | 'occupied' | 'premium' }
 
 /** Deterministic seat map per trip: rows 1–10, cols A B | C D, front rows premium. */
 export function mockSeats(tripKey: string): SeatInfo[] {
@@ -165,10 +167,10 @@ export function mockSeats(tripKey: string): SeatInfo[] {
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
   const seats: SeatInfo[] = []
   for (let row = 1; row <= 10; row++) {
-    for (const col of ['A', 'B', 'C', 'D']) {
+    for (const [colIdx, col] of ['A', 'B', 'C', 'D'].entries()) {
       const occupied = rand() < 0.38
       seats.push({
-        id: `${row}${col}`, row, col,
+        id: `${row}${col}`, row, col, seatNumber: (row - 1) * 4 + colIdx + 1,
         status: occupied ? 'occupied' : row <= 2 ? 'premium' : 'available',
       })
     }

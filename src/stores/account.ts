@@ -1,38 +1,85 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { mockTickets, mockWalletTxs, type UiTicket, type WalletTx } from '@/services/mock'
+import {
+  fetchMyTickets,
+  fetchWallet,
+  type MyTicket,
+  type WalletResult,
+} from '@/services/api'
+import type { TicketStatus, UiTicket, WalletTx } from '@/services/mock'
+import { todayIso } from '@/utils/format'
+
+function mapTicketStatus(t: MyTicket): TicketStatus {
+  if (t.status === 'used' || t.status === 'cancelled' || t.status === 'refunded') return 'past'
+  if (t.status === 'booked') return 'unpaid' // cash-at-station bookings stay unpaid server-side
+  // paid: upcoming until travel date passes
+  return t.travelDate < todayIso() ? 'past' : 'upcoming'
+}
+
+function mapTicket(t: MyTicket): UiTicket {
+  return {
+    id: t.ticketNumber ?? String(t.id),
+    from: t.from ?? '—',
+    to: t.to ?? '—',
+    date: t.travelDate,
+    departTime: '—',
+    arriveTime: '—',
+    station: t.from ?? '—',
+    // Ticket list API exposes seatId only (no seat number) — show what we have.
+    seats: t.seatId != null ? [`#${t.seatId}`] : [],
+    priceEgp: Number(t.price) || 0,
+    status: mapTicketStatus(t),
+    serviceType: 'النورس باص',
+    paymentLabel: t.status === 'paid' ? 'مدفوعة' : '—',
+    typeLabel: 'تذكرة ذهاب',
+  }
+}
+
+function mapWallet(w: WalletResult): { balance: number; txs: WalletTx[] } {
+  return {
+    balance: Number(w.balanceEgp ?? w.availableBalance) || 0,
+    txs: (w.transactions ?? []).map((tx) => {
+      const amount = Number(tx.amountEgp) || 0
+      const signed = tx.type === 'debit' ? -amount : amount
+      return {
+        id: String(tx.id),
+        kind: signed < 0 ? 'payment' : 'topup',
+        title: tx.title,
+        subtitle: tx.ticketId != null ? `تذكرة #${tx.ticketId}` : '',
+        amount: signed,
+        date: String(tx.date).slice(0, 10),
+      } satisfies WalletTx
+    }),
+  }
+}
 
 export const useAccountStore = defineStore('account', () => {
-  const tickets = ref<UiTicket[]>([...mockTickets])
-  const walletBalance = ref(650)
-  const txs = ref<WalletTx[]>([...mockWalletTxs])
+  const tickets = ref<UiTicket[]>([])
+  const walletBalance = ref(0)
+  const txs = ref<WalletTx[]>([])
+  const loaded = ref(false)
+  const loading = ref(false)
 
-  function addTicket(t: UiTicket): void {
-    tickets.value = [t, ...tickets.value]
+  async function loadTickets(): Promise<void> {
+    tickets.value = (await fetchMyTickets()).map(mapTicket)
   }
 
-  function removeTicket(id: string): UiTicket | undefined {
-    const i = tickets.value.findIndex((t) => t.id === id)
-    if (i < 0) return undefined
-    const [removed] = tickets.value.splice(i, 1)
-    return removed
+  async function loadWallet(): Promise<void> {
+    const mapped = mapWallet(await fetchWallet())
+    walletBalance.value = mapped.balance
+    txs.value = mapped.txs
   }
 
-  function addTx(tx: WalletTx): void {
-    txs.value = [tx, ...txs.value]
-    walletBalance.value += tx.amount
+  /** Fetch tickets + wallet. Partial failures keep whatever succeeded. */
+  async function loadAll(): Promise<void> {
+    loading.value = true
+    try {
+      await Promise.allSettled([loadTickets(), loadWallet()])
+      loaded.value = true
+    } finally {
+      loading.value = false
+    }
   }
 
-  function topUp(amount: number): void {
-    addTx({
-      id: `w-${Date.now()}`,
-      kind: 'topup',
-      title: 'شحن رصيد المحفظة',
-      subtitle: 'بطاقة بنكية',
-      amount,
-      date: new Date().toISOString().slice(0, 10),
-    })
-  }
-
-  return { tickets, walletBalance, txs, addTicket, removeTicket, addTx, topUp }
+  return { tickets, walletBalance, txs, loaded, loading, loadTickets, loadWallet, loadAll }
 })

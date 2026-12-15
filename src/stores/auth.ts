@@ -1,197 +1,201 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { getToken, setToken } from '@/services/api'
+import {
+  ApiError,
+  changePassword as apiChangePassword,
+  clearSessionTokens,
+  fetchMe,
+  initTokensFromSecure,
+  login as apiLogin,
+  logout as apiLogout,
+  register as apiRegister,
+  resendOtp as apiResendOtp,
+  setSessionExpiredHandler,
+  updateMe as apiUpdateMe,
+  verifyOtp as apiVerifyOtp,
+  type AuthResponse,
+  type MobileUser,
+  type RegisterInput,
+  type RegisterResponse,
+} from '@/services/api'
+import { prefGet, prefRemove, prefSet } from '@/services/storage/prefs'
+import { clearLegacyLocalStorage } from '@/services/storage/secure'
 
 export interface AuthUser {
+  id: number
   name: string
-  phone: string
   email: string
-  gender: string
-  tier: string
+  phone: string
+  gender: 'male' | 'female' | null
 }
 
-const USER_KEY = 'nowrasbus.user'
+export type AuthStatus = 'unknown' | 'guest' | 'authenticated'
 
-function loadUser(): AuthUser | null {
-  try {
-    const raw = localStorage.getItem(USER_KEY)
-    return raw ? (JSON.parse(raw) as AuthUser) : null
-  } catch {
-    return null
+const PROFILE_CACHE_KEY = 'nowrasbus.profileCache'
+
+function toAuthUser(u: MobileUser): AuthUser {
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email ?? '',
+    phone: u.phone ?? '',
+    gender: u.gender ?? null,
   }
 }
 
-const EMAILS_KEY = 'nowrasbus.registeredEmails'
-const USERS_KEY = 'nowrasbus.users'
-
-export interface StoredUser extends AuthUser {
-  password: string
-}
-
-function loadUsers(): StoredUser[] {
-  try {
-    const raw = localStorage.getItem(USERS_KEY)
-    if (raw) return JSON.parse(raw) as StoredUser[]
-  } catch {
-    /* fall through to seed */
-  }
-  const seed: StoredUser[] = [
-    {
-      name: 'أحمد محمود',
-      phone: '+201002458810',
-      email: 'ahmed@example.com',
-      gender: 'ذكر',
-      tier: 'عضو ذهبي',
-      password: '123456',
-    },
-  ]
-  localStorage.setItem(USERS_KEY, JSON.stringify(seed))
-  return seed
-}
-
-function loadEmails(): string[] {
-  try {
-    const raw = localStorage.getItem(EMAILS_KEY)
-    return raw ? (JSON.parse(raw) as string[]) : []
-  } catch {
-    return []
-  }
+/** Map backend (mostly English) auth errors to user-facing Arabic copy. */
+export function toArabicAuthError(error: unknown, fallback: string): string {
+  const message = error instanceof Error ? error.message : ''
+  const status = error instanceof ApiError ? error.status : 0
+  if (status === 0) return 'تعذر الاتصال بالخادم — تحقق من الإنترنت ثم حاول مرة أخرى'
+  if (/invalid email or password/i.test(message)) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة'
+  if (/email already registered/i.test(message)) return 'يوجد حساب بهذا البريد الإلكتروني بالفعل — سجّل دخولك'
+  if (/email not verified/i.test(message)) return 'بريدك الإلكتروني غير موثّق بعد — أدخل رمز التحقق أولاً'
+  if (/invalid verification code/i.test(message)) return 'رمز التحقق غير صحيح — تحقق من الرمز ثم حاول مرة أخرى'
+  if (/expired/i.test(message)) return 'انتهت صلاحية رمز التحقق — اطلب رمزاً جديداً'
+  if (/too many/i.test(message)) return 'محاولات كثيرة — اطلب رمز تحقق جديد بعد قليل'
+  if (/no pending verification/i.test(message)) return 'اطلب رمز تحقق جديد أولاً'
+  if (/already verified/i.test(message)) return 'بريدك الإلكتروني موثّق بالفعل — سجّل دخولك'
+  if (/account not found/i.test(message)) return 'لا يوجد حساب بهذا البريد الإلكتروني'
+  if (/wait before/i.test(message)) return 'انتظر قليلاً قبل طلب رمز جديد'
+  if (/current password/i.test(message)) return 'كلمة المرور الحالية غير صحيحة'
+  if (/must be different/i.test(message)) return 'كلمة المرور الجديدة يجب أن تكون مختلفة عن الحالية'
+  // Backend messages that are already Arabic (offers etc.) pass through as-is.
+  if (/[؀-ۿ]/.test(message)) return message
+  return message && message.length < 120 ? message : fallback
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<AuthUser | null>(loadUser())
-  const registeredEmails = ref<string[]>(loadEmails())
-  const signedIn = computed(() => Boolean(user.value && getToken()))
+  const user = ref<AuthUser | null>(null)
+  const status = ref<AuthStatus>('unknown')
+  const signedIn = computed(() => status.value === 'authenticated' && Boolean(user.value))
 
-  function isRegistered(email: string): boolean {
-    const e = email.trim().toLowerCase()
-    return registeredEmails.value.includes(e) || user.value?.email.trim().toLowerCase() === e
+  let hydrated = false
+
+  // Refresh-token death (revoked/expired on server) → drop to guest everywhere.
+  setSessionExpiredHandler(() => {
+    user.value = null
+    status.value = 'guest'
+    void prefRemove(PROFILE_CACHE_KEY)
+  })
+
+  async function cacheProfile(u: AuthUser): Promise<void> {
+    await prefSet(PROFILE_CACHE_KEY, JSON.stringify(u))
   }
 
-  function rememberEmail(email: string): void {
-    const e = email.trim().toLowerCase()
-    if (e && !registeredEmails.value.includes(e)) {
-      registeredEmails.value = [...registeredEmails.value, e]
-      localStorage.setItem(EMAILS_KEY, JSON.stringify(registeredEmails.value))
-    }
-  }
-
-  function persist(u: AuthUser): void {
+  async function applySession(resp: AuthResponse): Promise<AuthUser> {
+    const u = toAuthUser(resp.user)
     user.value = u
-    localStorage.setItem(USER_KEY, JSON.stringify(u))
-  }
-
-  /** Mock OTP login (real endpoint swap-in point). */
-  function mockOtpLogin(phone: string, profile?: Partial<AuthUser>): AuthUser {
-    const u: AuthUser = {
-      name: profile?.name?.trim() || 'أحمد محمود',
-      phone,
-      email: profile?.email?.trim() || '',
-      gender: profile?.gender || 'ذكر',
-      tier: 'عضو ذهبي',
-    }
-    setToken('mock-otp-token')
-    persist(u)
-    if (u.email) rememberEmail(u.email)
+    status.value = 'authenticated'
+    await cacheProfile(u)
     return u
   }
 
-  /** Mock email-OTP login (real endpoint swap-in point). */
-  function mockEmailLogin(email: string, profile: { name: string; phone: string; gender: string }): AuthUser {
-    const u: AuthUser = {
-      name: profile.name.trim(),
-      phone: profile.phone,
-      email: email.trim(),
-      gender: profile.gender,
-      tier: 'عضو ذهبي',
+  /** Boot hydration: secure tokens → /me (auto-refreshes via api client). Idempotent. */
+  async function hydrate(): Promise<void> {
+    if (hydrated) return
+    hydrated = true
+    clearLegacyLocalStorage()
+    let hadTokens = false
+    try {
+      const pair = await initTokensFromSecure()
+      hadTokens = Boolean(pair?.refreshToken)
+      if (!pair) {
+        status.value = 'guest'
+        return
+      }
+      const me = await fetchMe()
+      user.value = toAuthUser(me)
+      status.value = 'authenticated'
+      await cacheProfile(user.value)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0 && hadTokens) {
+        // Offline at boot: keep the cached profile usable, tokens stay secure.
+        const cached = await prefGet(PROFILE_CACHE_KEY)
+        if (cached) {
+          try {
+            user.value = JSON.parse(cached) as AuthUser
+            status.value = 'authenticated'
+            return
+          } catch {
+            /* fall through to guest */
+          }
+        }
+      }
+      user.value = null
+      status.value = 'guest'
     }
-    setToken('mock-email-token')
-    persist(u)
-    rememberEmail(u.email)
-    return u
   }
 
-  /** Returning-user login after OTP: reuse stored profile when email matches. */
-  function mockReturningLogin(email: string): AuthUser {
-    const e = email.trim().toLowerCase()
-    if (user.value && user.value.email.trim().toLowerCase() === e) {
-      setToken('mock-email-token')
-      persist(user.value)
-      return user.value
-    }
-    const local = e.split('@')[0]?.replace(/[._-]+/g, ' ').trim() || 'مستخدم النورس'
-    const u: AuthUser = {
-      name: local,
-      phone: '',
-      email: email.trim(),
-      gender: 'ذكر',
-      tier: 'عضو ذهبي',
-    }
-    setToken('mock-email-token')
-    persist(u)
-    rememberEmail(u.email)
-    return u
+  async function signIn(email: string, password: string): Promise<AuthUser> {
+    return applySession(await apiLogin(email.trim(), password))
   }
 
-  const storedUsers = ref<StoredUser[]>(loadUsers())
-
-  function saveUsers(): void {
-    localStorage.setItem(USERS_KEY, JSON.stringify(storedUsers.value))
-  }
-
-  function findUser(email: string): StoredUser | undefined {
-    const e = email.trim().toLowerCase()
-    return storedUsers.value.find((u) => u.email.trim().toLowerCase() === e)
-  }
-
-  function toAuthUser(u: StoredUser): AuthUser {
-    const { password: _pw, ...rest } = u
-    return rest
-  }
-
-  /** Normal email + password login. Throws Error with user-facing Arabic message. */
-  function loginWithPassword(email: string, password: string): AuthUser {
-    const found = findUser(email)
-    if (!found) throw new Error('لا يوجد حساب بهذا البريد الإلكتروني — أنشئ حساباً جديداً أولاً')
-    if (found.password !== password) throw new Error('كلمة المرور غير صحيحة — تحقق ثم حاول مرة أخرى')
-    const u = toAuthUser(found)
-    setToken('mock-email-token')
-    persist(u)
-    rememberEmail(u.email)
-    return u
-  }
-
-  /** Normal registration with email + password. Throws if email already taken. */
-  function registerWithPassword(input: {
-    name: string
-    email: string
-    phone: string
-    gender: string
-    password: string
-  }): AuthUser {
-    if (findUser(input.email)) throw new Error('يوجد حساب بهذا البريد الإلكتروني بالفعل — سجّل دخولك')
-    const created: StoredUser = {
+  async function register(input: RegisterInput): Promise<RegisterResponse> {
+    return apiRegister({
+      ...input,
       name: input.name.trim(),
       email: input.email.trim(),
-      phone: input.phone,
-      gender: input.gender,
-      tier: 'عضو ذهبي',
-      password: input.password,
-    }
-    storedUsers.value = [...storedUsers.value, created]
-    saveUsers()
-    const u = toAuthUser(created)
-    setToken('mock-email-token')
-    persist(u)
-    rememberEmail(u.email)
+      phone: input.phone?.trim() || undefined,
+    })
+  }
+
+  async function verifyOtp(email: string, code: string): Promise<AuthUser> {
+    return applySession(await apiVerifyOtp(email.trim(), code.trim()))
+  }
+
+  async function resendOtp(email: string): Promise<void> {
+    await apiResendOtp(email.trim())
+  }
+
+  async function refreshUser(): Promise<AuthUser> {
+    const u = toAuthUser(await fetchMe())
+    user.value = u
+    status.value = 'authenticated'
+    await cacheProfile(u)
     return u
   }
 
-  function signOut(): void {
-    setToken(null)
-    user.value = null
-    localStorage.removeItem(USER_KEY)
+  async function updateProfile(patch: {
+    name?: string
+    phone?: string | null
+    gender?: 'male' | 'female' | null
+  }): Promise<AuthUser> {
+    const u = toAuthUser(await apiUpdateMe(patch))
+    user.value = u
+    await cacheProfile(u)
+    return u
   }
 
-  return { user, signedIn, registeredEmails, isRegistered, mockOtpLogin, mockEmailLogin, mockReturningLogin, loginWithPassword, registerWithPassword, signOut, persist }
+  /** Backend nulls the refresh hash on password change → every session must re-login. */
+  async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await apiChangePassword(currentPassword, newPassword)
+    await signOut()
+  }
+
+  async function signOut(): Promise<void> {
+    try {
+      await apiLogout()
+    } catch {
+      await clearSessionTokens()
+    }
+    user.value = null
+    status.value = 'guest'
+    await prefRemove(PROFILE_CACHE_KEY)
+  }
+
+  return {
+    user,
+    status,
+    signedIn,
+    hydrate,
+    signIn,
+    register,
+    verifyOtp,
+    resendOtp,
+    refreshUser,
+    updateProfile,
+    changePassword,
+    signOut,
+  }
 })

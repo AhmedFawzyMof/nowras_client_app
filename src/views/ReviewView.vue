@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useBookingStore, PREMIUM_FEE, SERVICE_FEE } from '@/stores/booking'
+import { useBookingStore } from '@/stores/booking'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import { promoDiscount } from '@/services/mock'
+import { ApiError, validateOffer } from '@/services/api'
 import { addMinutesToTime, formatDateAr, formatDuration, formatPrice } from '@/utils/format'
 import FlowHeader from '@/components/FlowHeader.vue'
 import BookingStepper from '@/components/BookingStepper.vue'
@@ -38,19 +38,33 @@ onMounted(() => {
   }
 })
 
-function applyPromo(): void {
+const applyingPromo = ref(false)
+
+async function applyPromo(): Promise<void> {
   const code = promoInput.value.trim().toUpperCase()
-  if (!code) return
-  const d = promoDiscount(code, booking.ticketSubtotal + PREMIUM_FEE * booking.premiumCount)
-  if (d === null) {
+  if (!code || applyingPromo.value) return
+  applyingPromo.value = true
+  try {
+    const res = await validateOffer(code, trip.value?.scheduleId, booking.ticketSubtotal)
+    if (!res.valid) {
+      booking.discount = 0
+      booking.promoCode = ''
+      toast.show(res.message ?? 'كود الخصم غير صالح', 'error')
+      return
+    }
+    booking.promoCode = code
+    booking.discount = res.discountAmount ?? 0
+    toast.show('تم تطبيق كود الخصم بنجاح!')
+  } catch (e) {
     booking.discount = 0
     booking.promoCode = ''
-    toast.show('كود الخصم غير صالح', 'error')
-    return
+    toast.show(
+      e instanceof ApiError && e.status === 0 ? e.message : 'تعذر التحقق من الكود — حاول مرة أخرى',
+      'error',
+    )
+  } finally {
+    applyingPromo.value = false
   }
-  booking.promoCode = code
-  booking.discount = d
-  toast.show('تم تطبيق كود الخصم بنجاح!')
 }
 
 function proceed(): void {
@@ -120,15 +134,13 @@ function proceed(): void {
 
       <dl class="prices">
         <div><dt>سعر التذكرة الواحدة</dt><dd class="tnum">{{ formatPrice(trip.priceEgp) }}</dd></div>
-        <div v-if="booking.premiumCount"><dt>مقاعد مميزة ({{ booking.premiumCount }})</dt><dd class="tnum">{{ formatPrice(booking.premiumFee) }}</dd></div>
-        <div><dt>رسوم الخدمة</dt><dd class="tnum">{{ formatPrice(SERVICE_FEE) }}</dd></div>
         <div v-if="booking.discount"><dt class="discount">خصم ({{ booking.promoCode }})</dt><dd class="discount tnum">− {{ formatPrice(booking.discount) }}</dd></div>
       </dl>
 
       <form class="promo-row" @submit.prevent="applyPromo">
         <MsIcon name="sell" :size="20" class="muted" />
         <input v-model="promoInput" dir="ltr" placeholder="كود الخصم" aria-label="كود الخصم" />
-        <button class="btn mini" type="submit" :disabled="!promoInput.trim()">تطبيق</button>
+        <button class="btn mini" type="submit" :disabled="!promoInput.trim() || applyingPromo">تطبيق</button>
       </form>
 
       <div class="row-between total-line">

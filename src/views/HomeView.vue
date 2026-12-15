@@ -6,7 +6,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useAccountStore } from '@/stores/account'
 import { useToastStore } from '@/stores/toast'
-import { fetchFeaturedTrips, fetchStations } from '@/services/api'
+import { USE_MOCK_FALLBACK, fetchFeaturedTrips, fetchStations } from '@/services/api'
 import {
   featuredDestinations,
   governorates,
@@ -27,8 +27,8 @@ const auth = useAuthStore()
 const account = useAccountStore()
 const toast = useToastStore()
 
-const stations = ref<UiStation[]>([...mockStations])
-const departures = ref<DepartureRow[]>([...todaysDepartures])
+const stations = ref<UiStation[]>(USE_MOCK_FALLBACK ? [...mockStations] : [])
+const departures = ref<DepartureRow[]>(USE_MOCK_FALLBACK ? [...todaysDepartures] : [])
 const gov = ref('القاهرة')
 const rating = ref(0)
 const ratingTags = ref<string[]>([])
@@ -75,7 +75,7 @@ async function load(): Promise<void> {
       }))
     }
   } catch {
-    /* mock stations already in place */
+    /* no live data: mock only in dev-fallback mode */
   }
   try {
     const groups = await fetchFeaturedTrips()
@@ -92,8 +92,9 @@ async function load(): Promise<void> {
       }))
     }
   } catch {
-    /* mock departures already in place */
+    /* no live data: mock only in dev-fallback mode */
   }
+  if (auth.signedIn) void account.loadAll()
 }
 
 function submit(): void {

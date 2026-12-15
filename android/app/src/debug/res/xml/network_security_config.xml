@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug only: permit cleartext HTTP so the app can reach the local BusPass
+     dev backend (emulator 10.0.2.2 or LAN IP) over CapacitorHttp.
+     Release builds use the HTTPS-only base config in src/main. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

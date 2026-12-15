@@ -31,6 +31,7 @@ const newDate = ref('')
 
 onMounted(() => {
   timer = setInterval(() => (nowTick.value = Date.now()), 1000)
+  if (auth.signedIn) void account.loadAll()
 })
 onBeforeUnmount(() => clearInterval(timer))
 
@@ -69,36 +70,21 @@ function openReschedule(t: UiTicket): void {
   newDate.value = t.date
 }
 
+// No cancel/reschedule/pay-unpaid endpoints in the mobile API yet — be honest
+// instead of mutating local state pretending the server changed.
 function confirmReschedule(): void {
-  const t = rescheduleTicket.value
-  if (!t || !newDate.value) return
-  t.date = newDate.value
   rescheduleTicket.value = null
-  toast.show('تم تغيير موعد الرحلة بنجاح', 'event_repeat')
+  toast.show('تغيير الموعد غير متاح حالياً — تواصل مع الدعم 19404', 'event_repeat')
 }
 
 function confirmCancel(): void {
-  const t = cancelTicket.value
-  if (!t) return
-  const removed = account.removeTicket(t.id)
   cancelTicket.value = null
-  if (removed && removed.status === 'upcoming') {
-    account.addTx({
-      id: `w-${Date.now()}`, kind: 'refund',
-      title: `استرداد تذكرة #${removed.id}`,
-      subtitle: `${removed.from} ← ${removed.to}`,
-      amount: removed.priceEgp, date: new Date().toISOString().slice(0, 10),
-    })
-    toast.show('تم إلغاء الحجز وتحويل المبلغ إلى محفظتك', 'account_balance_wallet')
-  } else {
-    toast.show('تم إلغاء الحجز', 'cancel')
-  }
+  toast.show('إلغاء الحجز غير متاح حالياً — تواصل مع الدعم 19404', 'cancel')
 }
 
 function payUnpaid(t: UiTicket): void {
-  t.status = 'upcoming'
-  t.paymentLabel = 'بطاقة •••• 7500'
-  toast.show('تم دفع التذكرة بنجاح', 'payments')
+  void t
+  toast.show('الدفع الإلكتروني للتذاكر المعلقة غير متاح حالياً', 'payments')
 }
 
 function rebook(t: UiTicket): void {
@@ -260,7 +246,7 @@ function rebook(t: UiTicket): void {
       <div v-if="cancelTicket" class="confirm-body">
         <MsIcon name="cancel" :size="44" class="danger-ic" />
         <p>هل أنت متأكد من إلغاء تذكرة <b class="tnum">#{{ cancelTicket.id }}</b>؟</p>
-        <p class="muted">سيتم تحويل مبلغ التذكرة (<span class="tnum">{{ formatPrice(cancelTicket.priceEgp) }}</span>) فوراً إلى محفظتك.</p>
+        <p class="muted">الإلغاء الذاتي غير متاح حالياً — لإلغاء أو استرداد التذكرة تواصل مع الدعم 19404.</p>
         <div class="confirm-actions">
           <button class="btn btn-outline grow" type="button" @click="cancelTicket = null">تراجع</button>
           <button class="btn btn-danger grow" type="button" @click="confirmCancel">

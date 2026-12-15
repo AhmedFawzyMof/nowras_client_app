@@ -17,7 +17,9 @@ The home screen shows a backend reachability indicator (`GET /health`).
 
 ## API used (`src/services/api.ts`)
 
-All calls go through `VITE_API_URL` and unwrap `{ success, data }`:
+All calls go through `VITE_API_URL` and unwrap `{ success, data }`. Transport is
+**`CapacitorHttp`** (native HTTP on Android/iOS) — WebView `fetch` does not work
+reliably from the Capacitor origin, so the app never calls `window.fetch` directly.
 
 | Call | Endpoint |
 | --- | --- |
@@ -25,11 +27,28 @@ All calls go through `VITE_API_URL` and unwrap `{ success, data }`:
 | Stations | `GET /api/mobile/stations` |
 | Featured trips | `GET /api/mobile/trips/featured` |
 | Trip search | `GET /api/mobile/trips/search?from&to&date&passengers` |
+| Seat map | `GET /api/mobile/trips/:scheduleId/seats?date&fromStopId&toStopId` |
+| Offers | `GET /api/mobile/offers`, `POST /api/mobile/offers/validate` |
+| Register (OTP-gated) | `POST /api/mobile/auth/register` → `POST /auth/verify-otp` / `POST /auth/resend-otp` |
 | Sign in | `POST /api/mobile/auth/login` |
-| Current user | `GET /api/mobile/auth/me` (Bearer token) |
+| Refresh session | `POST /api/mobile/auth/refresh` (rotating, single-flight on 401) |
+| Current user | `GET /api/mobile/auth/me`, `PATCH /auth/me` (Bearer token) |
+| Change password | `POST /api/mobile/auth/change-password` (forces re-login) |
+| Sign out | `POST /api/mobile/auth/logout` (Bearer token) |
+| Book | `POST /api/mobile/bookings` (Bearer token) |
 | My tickets | `GET /api/mobile/tickets` (Bearer token) |
+| Wallet | `GET /api/mobile/wallet` (Bearer token) |
 
-Sign-in stores the access token in `localStorage` (`nowrasbus.accessToken`).
+Auth tokens (access 15m + rotating refresh 7d) live **only** in secure storage
+(`@aparajita/capacitor-secure-storage`: Android Keystore-backed encrypted
+preferences; iOS Keychain) — never `localStorage`. Non-sensitive prefs (theme,
+cached profile) use `@capacitor/preferences` (SharedPreferences on Android).
+
+Backend note: mobile register now requires email OTP verification — apply the
+`20271215000000_mobile_client_email_verification` migration in `buspass_backend`
+(`npm run db:migrate`) before running the dev server against an existing DB.
+Existing app accounts with a password were backfilled as verified; they (and any
+session holding an old bcrypt-hashed refresh token) sign in once more.
 
 ## Screens
 
@@ -54,6 +73,9 @@ npm run cap:ios          # build web, sync, open Xcode (macOS only to build)
 ```
 
 Android builds need the Android SDK / JDK 21+; iOS builds need macOS + Xcode.
+From the CLI, point Gradle at them explicitly (e.g. Android Studio's bundled
+JDK 21 JBR): `set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr` and
+`set ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk` before `gradlew assembleDebug`.
 The `ios/` project was generated on Windows — building it requires a Mac.
 Note: plain `npx cap sync` (both platforms) currently fails on Windows when
 creating the iOS SPM symlink (`EPERM ... capacitor-ios`) unless Windows

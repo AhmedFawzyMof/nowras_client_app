@@ -1,9 +1,24 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useBookingStore, PREMIUM_FEE, SERVICE_FEE } from '@/stores/booking'
+import { useBookingStore } from '@/stores/booking'
 import { useToastStore } from '@/stores/toast'
+import { USE_MOCK_FALLBACK, fetchTripSeats, type TripSeat } from '@/services/api'
 import { mockSeats, type SeatInfo } from '@/services/mock'
+
+const COLS = ['A', 'B', 'C', 'D'] as const
+
+function mapSeat(s: TripSeat): SeatInfo {
+  const row = Math.ceil(s.seatNumber / 4)
+  const col = COLS[(s.seatNumber - 1) % 4] ?? 'A'
+  return {
+    id: `${row}${col}`,
+    row,
+    col,
+    seatNumber: s.seatNumber,
+    status: s.status === 'booked' ? 'occupied' : row <= 2 ? 'premium' : 'available',
+  }
+}
 import { addMinutesToTime, formatPrice } from '@/utils/format'
 import FlowHeader from '@/components/FlowHeader.vue'
 import BookingStepper from '@/components/BookingStepper.vue'
@@ -26,12 +41,40 @@ const rows = computed(() => {
   return [...map.entries()].sort((a, b) => a[0] - b[0])
 })
 
+const loadingSeats = ref(true)
+const seatsError = ref(false)
+
+async function loadSeats(): Promise<void> {
+  const trip = booking.trip
+  if (!trip) return
+  loadingSeats.value = true
+  seatsError.value = false
+  try {
+    const res = await fetchTripSeats(trip.scheduleId, {
+      date: trip.date,
+      fromStopId: trip.fromStopId,
+      toStopId: trip.toStopId,
+    })
+    booking.seats = res.seats.map(mapSeat).sort((a, b) => a.seatNumber - b.seatNumber)
+    booking.selectedSeatIds = []
+  } catch {
+    if (USE_MOCK_FALLBACK) {
+      booking.seats = mockSeats(trip.key)
+      booking.selectedSeatIds = []
+    } else {
+      seatsError.value = true
+    }
+  } finally {
+    loadingSeats.value = false
+  }
+}
+
 onMounted(() => {
   if (!booking.trip) {
     void router.replace('/')
     return
   }
-  if (!booking.seats.length) booking.seats = mockSeats(booking.trip.key)
+  void loadSeats()
 })
 
 function seatClass(s: SeatInfo): string {
@@ -70,7 +113,17 @@ function confirm(): void {
       <li><span class="sw occupied" /> محجوز</li>
     </ul>
 
-    <section class="card bus-card" aria-label="خريطة الحافلة">
+    <div v-if="loadingSeats" class="card empty-box" style="margin-top: 14px">
+      <span class="spinner" />
+      <p class="muted" style="margin: 0">جاري تحميل خريطة المقاعد…</p>
+    </div>
+    <div v-else-if="seatsError" class="card empty-box" style="margin-top: 14px">
+      <MsIcon name="event_seat" :size="36" />
+      <p class="muted" style="margin: 0">تعذر تحميل المقاعد — تحقق من الاتصال</p>
+      <button class="btn" type="button" @click="loadSeats">حاول مجدداً</button>
+    </div>
+
+    <section v-else class="card bus-card" aria-label="خريطة الحافلة">
       <div class="bus-front">
         <span class="front-start">
           <span class="steer-ic"><MsIcon name="directions_car" :size="20" /></span>
@@ -118,13 +171,10 @@ function confirm(): void {
         </span>
         <span class="muted tnum">
           {{ booking.selectedSeatIds.length }} مقعد ({{ booking.premiumCount }} مميز)
-          + رسوم خدمة {{ formatPrice(SERVICE_FEE) }}
         </span>
       </div>
       <div class="row-between summary-foot">
-        <span>الإجمالي <b class="tnum price">{{ formatPrice(booking.total) }}</b>
-          <small v-if="booking.premiumCount" class="muted"> (يشمل {{ formatPrice(PREMIUM_FEE) }} للمقعد المميز)</small>
-        </span>
+        <span>الإجمالي <b class="tnum price">{{ formatPrice(booking.total) }}</b></span>
         <button class="btn" type="button" :disabled="!booking.selectedSeatIds.length" @click="confirm">
           تأكيد الحجز <MsIcon name="arrow_back" flip :size="18" />
         </button>

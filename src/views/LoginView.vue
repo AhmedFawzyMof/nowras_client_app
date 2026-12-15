@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { useAuthStore, toArabicAuthError } from '@/stores/auth'
+import { ApiError } from '@/services/api'
 import { useThemeStore } from '@/stores/theme'
 import { useToastStore } from '@/stores/toast'
 import MsIcon from '@/components/MsIcon.vue'
@@ -29,17 +30,13 @@ const showRegPw = ref(false)
 
 // Register OTP gate: account is only created after email code verification.
 const regView = ref<'form' | 'otp'>('form')
-const otpCode = ref('')
-const otpBoxes = ref<string[]>(['', '', '', ''])
+const otpBoxes = ref<string[]>(['', '', '', '', '', ''])
 const otpRefs = ref<HTMLInputElement[]>([])
 const otpError = ref('')
 const verifyingReg = ref(false)
 const resendIn = ref(0)
 let otpTimer: ReturnType<typeof setInterval> | undefined
 
-function newOtpCode(): string {
-  return String(Math.floor(1000 + Math.random() * 9000))
-}
 function startResendTimer(): void {
   resendIn.value = 30
   clearInterval(otpTimer)
@@ -54,31 +51,32 @@ function onOtpInput(i: number, e: Event): void {
   otpError.value = ''
   const v = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(-1)
   otpBoxes.value[i] = v
-  if (v && i < 3) otpRefs.value[i + 1]?.focus()
+  if (v && i < 5) otpRefs.value[i + 1]?.focus()
 }
 function onOtpKey(i: number, e: KeyboardEvent): void {
   if (e.key === 'Backspace' && !otpBoxes.value[i] && i > 0) otpRefs.value[i - 1]?.focus()
 }
 function onOtpPaste(e: ClipboardEvent): void {
-  const text = (e.clipboardData?.getData('text') ?? '').replace(/\D/g, '').slice(0, 4)
+  const text = (e.clipboardData?.getData('text') ?? '').replace(/\D/g, '').slice(0, 6)
   if (!text) return
   e.preventDefault()
   otpError.value = ''
-  otpBoxes.value = text.padEnd(4, otpBoxes.value.join('')).split('').slice(0, 4)
-  otpRefs.value[Math.min(text.length, 3)]?.focus()
+  otpBoxes.value = text.padEnd(6, otpBoxes.value.join('')).split('').slice(0, 6)
+  otpRefs.value[Math.min(text.length, 5)]?.focus()
 }
 
-function resendOtp(): void {
-  otpCode.value = newOtpCode()
-  otpBoxes.value = ['', '', '', '']
+async function resendOtp(): Promise<void> {
   otpError.value = ''
-  startResendTimer()
-  toast.show('تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني', 'mail')
-  void nextTick(() => otpRefs.value[0]?.focus())
-}
-
-function wait(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms))
+  try {
+    await auth.resendOtp(regForm.value.email)
+    otpBoxes.value = ['', '', '', '', '', '']
+    startResendTimer()
+    toast.show('تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني', 'mail')
+    void nextTick(() => otpRefs.value[0]?.focus())
+  } catch (e) {
+    otpError.value = toArabicAuthError(e, 'تعذر إرسال رمز جديد — حاول مرة أخرى')
+    if (otpError.value.includes('انتظر')) startResendTimer()
+  }
 }
 
 function validEmail(v: string): boolean {
@@ -103,15 +101,26 @@ async function submitLogin(): Promise<void> {
   }
   if (!valid) return
   loggingIn.value = true
-  await wait(650)
   try {
-    auth.loginWithPassword(loginForm.value.email, loginForm.value.password)
-    loggingIn.value = false
+    await auth.signIn(loginForm.value.email, loginForm.value.password)
     toast.show('تم تسجيل الدخول بنجاح')
     goHome()
   } catch (e) {
+    if (e instanceof ApiError && e.status === 403) {
+      // Registered but email not verified yet → straight to the OTP step.
+      regForm.value.email = loginForm.value.email
+      mode.value = 'register'
+      regView.value = 'otp'
+      otpBoxes.value = ['', '', '', '', '', '']
+      otpError.value = ''
+      startResendTimer()
+      toast.show('أدخل رمز التحقق المرسل إلى بريدك لإتمام التسجيل', 'mail')
+      void nextTick(() => otpRefs.value[0]?.focus())
+      return
+    }
+    loginErrors.value.form = toArabicAuthError(e, 'تعذر تسجيل الدخول — حاول مرة أخرى')
+  } finally {
     loggingIn.value = false
-    loginErrors.value.form = e instanceof Error ? e.message : 'تعذر تسجيل الدخول — حاول مرة أخرى'
   }
 }
 
@@ -131,62 +140,57 @@ async function submitRegister(): Promise<void> {
     regErrors.value.phone = 'يرجى إدخال رقم موبايل صحيح مكوّن من 11 رقم'
     valid = false
   }
-  if (regForm.value.password.length < 6) {
-    regErrors.value.password = 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'
+  if (regForm.value.password.length < 8) {
+    regErrors.value.password = 'كلمة المرور يجب أن تكون 8 أحرف على الأقل'
     valid = false
   }
   if (!valid) return
   registering.value = true
-  await wait(650)
-  registering.value = false
-  otpCode.value = newOtpCode()
-  otpBoxes.value = ['', '', '', '']
-  otpError.value = ''
-  regView.value = 'otp'
-  startResendTimer()
-  toast.show('تم إرسال رمز التحقق إلى بريدك الإلكتروني', 'mail')
-  void nextTick(() => otpRefs.value[0]?.focus())
+  try {
+    const digits = regForm.value.phone.replace(/\D/g, '')
+    await auth.register({
+      name: regForm.value.name,
+      email: regForm.value.email,
+      phone: `+20${digits.slice(1)}`,
+      gender: regForm.value.gender === 'أنثى' ? 'female' : 'male',
+      password: regForm.value.password,
+    })
+    otpBoxes.value = ['', '', '', '', '', '']
+    otpError.value = ''
+    regView.value = 'otp'
+    startResendTimer()
+    toast.show('تم إرسال رمز التحقق إلى بريدك الإلكتروني', 'mail')
+    void nextTick(() => otpRefs.value[0]?.focus())
+  } catch (e) {
+    regErrors.value.form = toArabicAuthError(e, 'تعذر إنشاء الحساب — حاول مرة أخرى')
+  } finally {
+    registering.value = false
+  }
 }
 
 async function verifyRegisterOtp(): Promise<void> {
   otpError.value = ''
   if (otpBoxes.value.some((d) => !d)) {
-    otpError.value = 'يرجى إدخال الرمز المكوّن من 4 أرقام'
-    return
-  }
-  if (otpBoxes.value.join('') !== otpCode.value) {
-    otpError.value = 'رمز التحقق غير صحيح — تحقق من الرمز ثم حاول مرة أخرى'
-    otpBoxes.value = ['', '', '', '']
-    void nextTick(() => otpRefs.value[0]?.focus())
+    otpError.value = 'يرجى إدخال الرمز المكوّن من 6 أرقام'
     return
   }
   verifyingReg.value = true
-  await wait(650)
   try {
-    const digits = regForm.value.phone.replace(/\D/g, '')
-    auth.registerWithPassword({
-      name: regForm.value.name,
-      email: regForm.value.email,
-      phone: `+20${digits.slice(1)}`,
-      gender: regForm.value.gender,
-      password: regForm.value.password,
-    })
-    verifyingReg.value = false
+    await auth.verifyOtp(regForm.value.email, otpBoxes.value.join(''))
     toast.show('تم إنشاء حسابك والدخول بنجاح')
     goHome()
   } catch (e) {
+    otpError.value = toArabicAuthError(e, 'تعذر التحقق — حاول مرة أخرى')
+    otpBoxes.value = ['', '', '', '', '', '']
+    void nextTick(() => otpRefs.value[0]?.focus())
+  } finally {
     verifyingReg.value = false
-    regErrors.value.form = e instanceof Error ? e.message : 'تعذر إنشاء الحساب — حاول مرة أخرى'
-    regView.value = 'form'
   }
 }
 
 function forgotPassword(): void {
-  if (!validEmail(loginForm.value.email)) {
-    loginErrors.value.email = 'أدخل بريدك الإلكتروني أولاً ثم اطلب الاستعادة'
-    return
-  }
-  toast.show('تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني', 'mail')
+  // No mobile password-reset endpoint on the backend yet — don't fake success.
+  toast.show('استعادة كلمة المرور غير متاحة حالياً — تواصل مع الدعم 19404', 'mail')
 }
 
 function switchMode(m: Mode): void {
@@ -307,11 +311,6 @@ function switchMode(m: Mode): void {
         <span v-if="loggingIn">جاري تسجيل الدخول...</span>
       </button>
 
-      <div class="demo-hint">
-        <MsIcon name="science" :size="17" />
-        <span>حساب تجريبي — <bdi dir="ltr">ahmed@example.com</bdi> وكلمة المرور <bdi dir="ltr">123456</bdi></span>
-      </div>
-
       <p class="muted switch-mode">
         ليس لديك حساب؟
         <button class="linklike" type="button" @click="switchMode('register')">إنشاء حساب جديد</button>
@@ -390,7 +389,7 @@ function switchMode(m: Mode): void {
             v-model="regForm.password"
             :type="showRegPw ? 'text' : 'password'"
             dir="ltr"
-            placeholder="6 أحرف على الأقل"
+            placeholder="8 أحرف على الأقل"
             autocomplete="new-password"
             :aria-invalid="Boolean(regErrors.password)"
             @input="regErrors.password = ''"
@@ -446,7 +445,7 @@ function switchMode(m: Mode): void {
       </p>
       <div class="otp-row" dir="ltr" @paste="onOtpPaste">
         <input
-          v-for="(_, i) in 4"
+          v-for="(_, i) in 6"
           :key="i"
           :ref="(el) => { otpRefs[i] = el as HTMLInputElement }"
           :value="otpBoxes[i]"
@@ -464,10 +463,6 @@ function switchMode(m: Mode): void {
       <p v-if="otpError" class="field-error center" role="alert">
         <MsIcon name="error" :size="16" /> {{ otpError }}
       </p>
-      <div class="demo-hint otp-demo">
-        <MsIcon name="science" :size="17" />
-        <span>للتجربة — رمز التحقق هو <bdi dir="ltr" class="tnum">{{ otpCode }}</bdi></span>
-      </div>
       <p class="muted resend">
         لم يصلك الرمز؟
         <button class="linklike" type="button" :disabled="resendIn > 0" @click="resendOtp">

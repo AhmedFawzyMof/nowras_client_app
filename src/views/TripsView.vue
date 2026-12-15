@@ -2,8 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { searchTrips, type TripResult } from '@/services/api'
-import { mockTrips, mockSeats, type ServiceClass, type UiTrip } from '@/services/mock'
+import { USE_MOCK_FALLBACK, searchTrips, type TripResult } from '@/services/api'
+import { mockTrips, type ServiceClass, type UiTrip } from '@/services/mock'
 import { useAppStore } from '@/stores/app'
 import { useBookingStore } from '@/stores/booking'
 import { addMinutesToTime, formatDateAr, formatDuration, formatPrice } from '@/utils/format'
@@ -37,32 +37,53 @@ const visible = computed(() =>
   ),
 )
 
+function durationBetween(depart: string, arrive: string | null | undefined): number {
+  if (!arrive) return 360
+  const toMin = (t: string) => {
+    const [h, m] = t.split(':').map(Number)
+    return (h ?? 0) * 60 + (m ?? 0)
+  }
+  const diff = toMin(arrive.slice(0, 5)) - toMin(depart)
+  return diff > 0 ? diff : diff + 1440
+}
+
 function normalize(raw: TripResult, i: number): UiTrip {
   const from = raw.from ?? params.value.from
   const to = raw.to ?? params.value.to
   const depart = String(raw.departureTime ?? raw.startTime ?? '08:30').slice(0, 5)
+  const arrive = raw.arrivalTime ? String(raw.arrivalTime).slice(0, 5) : null
   const price = raw.priceEgp ?? raw.ticketPrice ?? 0
-  const cls = (['Smart', 'Premium', 'VIP', 'Elite Plus'] as string[]).includes(String(raw.serviceType ?? ''))
-    ? (raw.serviceType as ServiceClass)
+  const knownClasses = ['Smart', 'Premium', 'VIP', 'Elite Plus', 'normal', 'NORMAL']
+  const cls = knownClasses.includes(String(raw.serviceType ?? ''))
+    ? (String(raw.serviceType) === 'normal' || String(raw.serviceType) === 'NORMAL'
+        ? 'Smart'
+        : (raw.serviceType as ServiceClass))
     : 'Smart'
   return {
     key: `r${i}-${raw.scheduleId ?? raw.id ?? i}`,
-    scheduleId: Number(raw.scheduleId ?? raw.id ?? 293805),
+    scheduleId: Number(raw.scheduleId ?? raw.id ?? 0),
+    fromStopId: raw.fromStopId ?? null,
+    toStopId: raw.toStopId ?? null,
     from, to, fromStation: from, toStation: to,
     date: params.value.date,
     departTime: depart,
-    arriveTime: addMinutesToTime(depart, 360),
-    durationMin: 360,
+    arriveTime: arrive ?? addMinutesToTime(depart, 360),
+    durationMin: durationBetween(depart, arrive),
     priceEgp: price,
     serviceType: cls,
     rating: 5.0,
     amenities: ['ac_unit', 'wifi', 'tv'],
-    seatsAvailable: 12,
+    seatsAvailable: raw.seatsLeft ?? 12,
     premiumSeats: 4,
-    stops: [{ name: from, time: depart, kind: 'depart' }],
+    stops: arrive
+      ? [
+          { name: from, time: depart, kind: 'depart' as const },
+          { name: to, time: arrive, kind: 'arrive' as const },
+        ]
+      : [{ name: from, time: depart, kind: 'depart' as const }],
     captain: { name: 'كابتن أحمد محمود', rating: 4.9, trips: 342, years: 12 },
     vehicleNo: 'حافلة النورس #104',
-    distanceKm: 450,
+    distanceKm: raw.distanceKm ?? 450,
     morning: Number(depart.slice(0, 2)) < 12,
   }
 }
@@ -72,10 +93,18 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     const rows = await searchTrips(params.value)
-    trips.value = rows.length ? rows.map(normalize) : mockTrips(params.value.from, params.value.to, params.value.date)
+    trips.value = rows.length
+      ? rows.map(normalize)
+      : USE_MOCK_FALLBACK
+        ? mockTrips(params.value.from, params.value.to, params.value.date)
+        : []
   } catch {
-    // Offline / no backend: stitch mock trips keep the flow demoable.
-    trips.value = mockTrips(params.value.from, params.value.to, params.value.date)
+    if (USE_MOCK_FALLBACK) {
+      trips.value = mockTrips(params.value.from, params.value.to, params.value.date)
+    } else {
+      trips.value = []
+      error.value = 'تعذر تحميل الرحلات — تحقق من الاتصال وحاول مجدداً'
+    }
   } finally {
     loading.value = false
   }
@@ -90,7 +119,7 @@ function toggleDetails(key: string): void {
 function choose(trip: UiTrip): void {
   booking.mode = 'trip'
   booking.trip = trip
-  booking.seats = mockSeats(trip.key)
+  booking.seats = [] // SeatsView fetches the live seat map
   booking.selectedSeatIds = []
   booking.discount = 0
   booking.promoCode = ''

@@ -53,7 +53,7 @@ onMounted(() => {
           <div><dt>محطة الإركاب</dt><dd>{{ trip.stops[0]?.name ?? trip.fromStation }}</dd></div>
           <div><dt>المقاعد</dt><dd class="tnum">{{ booking.selectedSeatIds.length }} مقعد ({{ booking.selectedSeatIds.join(', ') }})</dd></div>
           <div><dt>وسيلة الدفع</dt><dd>{{ paymentLabel }}</dd></div>
-          <div class="total-row"><dt>الإجمالي المدفوع</dt><dd class="tnum">{{ formatPrice(booking.total) }}</dd></div>
+          <div class="total-row"><dt>الإجمالي المدفوع</dt><dd class="tnum">{{ formatPrice(booking.lastTotal ?? booking.total) }}</dd></div>
         </dl>
       </template>
       <template v-else>
@@ -62,7 +62,7 @@ onMounted(() => {
           <div><dt>المسار</dt><dd>{{ booking.parcel.from }} ← {{ booking.parcel.to }}</dd></div>
           <div><dt>نوع الطرد</dt><dd>{{ booking.parcel.type }} • {{ booking.parcel.count }} طرد</dd></div>
           <div><dt>موعد التوصيل</dt><dd>{{ booking.parcel.carrier?.etaLabel }}</dd></div>
-          <div class="total-row"><dt>إجمالي الشحن</dt><dd class="tnum">{{ formatPrice(booking.total) }}</dd></div>
+          <div class="total-row"><dt>إجمالي الشحن</dt><dd class="tnum">{{ formatPrice(booking.lastTotal ?? booking.total) }}</dd></div>
         </dl>
       </template>
 

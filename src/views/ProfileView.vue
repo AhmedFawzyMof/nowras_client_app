@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAccountStore } from '@/stores/account'
 import { useAuthStore } from '@/stores/auth'
@@ -22,6 +22,10 @@ const notificationsOn = ref(true)
 const biometricOn = ref(true)
 const deleteOpen = ref(false)
 
+onMounted(() => {
+  if (auth.signedIn) void account.loadAll()
+})
+
 async function invite(): Promise<void> {
   const code = 'NOWRAS50'
   try {
@@ -32,15 +36,16 @@ async function invite(): Promise<void> {
   }
 }
 
-function confirmDelete(): void {
+async function confirmDelete(): Promise<void> {
   deleteOpen.value = false
-  auth.signOut()
-  toast.show('تم حذف الحساب نهائياً', 'delete_forever')
+  // No account-deletion endpoint on the backend yet — sign out instead of faking deletion.
+  await auth.signOut()
+  toast.show('تم تسجيل الخروج — حذف الحساب غير متاح حالياً', 'delete_forever')
   void router.push('/login')
 }
 
-function signOut(): void {
-  auth.signOut()
+async function signOut(): Promise<void> {
+  await auth.signOut()
   toast.show('تم تسجيل الخروج بنجاح', 'logout')
 }
 </script>
@@ -57,7 +62,7 @@ function signOut(): void {
       <div class="user-body">
         <div class="row-between">
           <strong>{{ auth.user.name }}</strong>
-          <span class="badge badge-gold"><MsIcon name="verified" :size="13" /> {{ auth.user.tier }}</span>
+          <span class="badge badge-gold"><MsIcon name="verified" :size="13" /> حساب موثّق</span>
         </div>
         <p class="muted user-meta">
           <span class="tnum" dir="ltr">{{ auth.user.phone }}</span>
@@ -149,7 +154,7 @@ function signOut(): void {
       <div class="confirm-body">
         <MsIcon name="warning" :size="44" class="warn-ic" />
         <p>هل أنت متأكد من رغبتك في حذف حسابك نهائياً؟</p>
-        <p class="muted">سيتم فقدان سجل التذاكر ورصيد المحفظة ولن يمكن استرجاعه.</p>
+        <p class="muted">حذف الحساب غير متاح حالياً — سيتم تسجيل خروجك فقط ولن تُحذف بياناتك.</p>
         <div class="confirm-actions">
           <button class="btn btn-outline grow" type="button" @click="deleteOpen = false">إلغاء</button>
           <button class="btn btn-danger grow" type="button" @click="confirmDelete">

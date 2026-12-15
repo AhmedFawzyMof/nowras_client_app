@@ -1,13 +1,24 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { prefGet, prefSet } from '@/services/storage/prefs'
 
 const KEY = 'nowrasbus.theme'
 
 export const useThemeStore = defineStore('theme', () => {
-  const stored = localStorage.getItem(KEY)
   const dark = ref<boolean>(
-    stored ? stored === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
   )
+
+  let hydrated = false
+
+  /** Load the persisted preference (native SharedPreferences on Android). */
+  async function hydrate(): Promise<void> {
+    if (hydrated) return
+    hydrated = true
+    const stored = await prefGet(KEY)
+    if (stored) dark.value = stored === 'dark'
+    apply()
+  }
 
   function apply(): void {
     document.documentElement.dataset.theme = dark.value ? 'dark' : 'light'
@@ -17,10 +28,10 @@ export const useThemeStore = defineStore('theme', () => {
 
   function toggle(): void {
     dark.value = !dark.value
-    localStorage.setItem(KEY, dark.value ? 'dark' : 'light')
+    void prefSet(KEY, dark.value ? 'dark' : 'light')
     apply()
   }
 
   apply()
-  return { dark, toggle, apply }
+  return { dark, toggle, apply, hydrate }
 })
