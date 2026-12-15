@@ -67,7 +67,6 @@ const slides: Slide[] = [
 const slideImages = [heroBusUrl, destSharmUrl, destHurghadaUrl]
 
 function finish(): void {
-  localStorage.setItem('nowrasbus.onboardingSeen', '1')
   void router.replace('/')
 }
 function next(): void {

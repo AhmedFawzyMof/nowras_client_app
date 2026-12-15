@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import logoUrl from '@/assets/logo.png'
 import heroBusUrl from '@/assets/images/hero-bus.jpg'
+import buspassUrl from '@/assets/images/buspass-light.png'
 
-const route = useRoute()
 const router = useRouter()
 
 onMounted(() => {
   const t = setTimeout(() => {
-    const onboarded = localStorage.getItem('nowrasbus.onboardingSeen') === '1'
-    const next = typeof route.query.next === 'string' ? route.query.next : '/'
-    void router.replace(onboarded ? next : { name: 'onboarding' })
+    // Onboarding always follows the splash on every app load.
+    void router.replace({ name: 'onboarding' })
   }, 1700)
   return () => clearTimeout(t)
 })
@@ -26,7 +25,10 @@ onMounted(() => {
       <p class="tagline">تجربة سفر فاخرة ومريحة في كل رحلة</p>
       <div class="loader" aria-hidden="true"><span /></div>
     </div>
-    <p class="powered" dir="ltr">Powered By <strong>Nowras</strong></p>
+    <div class="powered">
+      <span class="powered-by" dir="ltr">POWERED BY</span>
+      <img class="buspass-logo" :src="buspassUrl" alt="BusPass" />
+    </div>
   </main>
 </template>
 
@@ -62,5 +64,10 @@ onMounted(() => {
 .loader { width: 120px; height: 4px; border-radius: 99px; background: rgba(255,255,255,.25); overflow: hidden; }
 .loader span { display: block; height: 100%; width: 40%; border-radius: 99px; background: var(--secondary-container); animation: load 1.1s ease-in-out infinite; }
 @keyframes load { 0% { transform: translateX(160%);} 100% { transform: translateX(-320%);} }
-.powered { position: absolute; z-index: 2; bottom: calc(22px + env(safe-area-inset-bottom)); font-size: 12px; opacity: .85; margin: 0; }
+.powered {
+  position: absolute; z-index: 2; bottom: calc(22px + env(safe-area-inset-bottom));
+  display: grid; justify-items: center; gap: 5px;
+}
+.powered-by { font-size: 9px; font-weight: 700; letter-spacing: 3px; color: #9db8d8; }
+.buspass-logo { height: 27px; width: auto; display: block; }
 </style>

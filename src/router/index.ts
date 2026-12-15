@@ -25,19 +25,18 @@ const router = createRouter({
   ],
 })
 
-const SEEN_KEY = 'nowrasbus.onboardingSeen'
-const SPLASH_KEY = 'nowrasbus.splashShown'
+// Splash shows on every fresh app load (module flag resets on reload),
+// then onboarding always follows it. In-app navigations skip both after that.
+let splashShownThisLoad = false
 
 router.beforeEach((to) => {
-  const onboarded = localStorage.getItem(SEEN_KEY) === '1'
-  const splashShown = sessionStorage.getItem(SPLASH_KEY) === '1'
-  if (to.name !== 'splash' && !splashShown && to.path !== '/login') {
-    sessionStorage.setItem(SPLASH_KEY, '1')
-    return { name: 'splash', query: { next: to.fullPath } }
-  }
-  if (!onboarded && to.path !== '/' && to.name !== 'onboarding' && to.name !== 'login' && to.name !== 'splash') {
-    // let tab screens render; onboarding only intercepts first home entry handled by SplashView
+  if (to.name === 'splash') {
+    splashShownThisLoad = true
     return true
+  }
+  if (!splashShownThisLoad) {
+    splashShownThisLoad = true
+    return { name: 'splash' }
   }
   return true
 })

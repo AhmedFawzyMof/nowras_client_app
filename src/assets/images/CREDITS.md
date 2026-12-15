@@ -11,6 +11,8 @@ the screen exports expired with HTTP 400/403, direct and in-browser):
 - `avatar-ahmed.jpg` — profile portrait photo (embedded in demo profile frame)
 - `captain-driver.jpg` — bus driver portrait (`img_6` in demo)
 
+- `buspass-light.png` — BusPass logo (light version), from `../buspass_frontend/public/buspass_light.png`; used in splash "POWERED BY" footer.
+
 Hero (stitch `aida` hero expired everywhere; the demo's substitute render
 carries HORUS competitor branding, so it was not used):
 
