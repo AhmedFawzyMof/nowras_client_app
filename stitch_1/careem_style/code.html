@@ -1,0 +1,363 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>النورس باص — تصميم بينتو</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#0E7A4D',
+        'on-success': '#FFFFFF',
+        'success-container': '#D8F5E5',
+        'on-success-container': '#084D30',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'premium': '#6D28D9',
+        'on-premium': '#FFFFFF',
+        'premium-container': '#EDE9FE',
+        'on-premium-container': '#4C1D95',
+        'light-primary': '#003468',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#134B8A',
+        'light-on-primary-container': '#93BDFF',
+        'light-secondary': '#80561A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FEC47E',
+        'light-on-secondary-container': '#794F14',
+        'light-tertiary': '#70000E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDAD7',
+        'light-on-tertiary-container': '#410005',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD5',
+        'light-on-error-container': '#930009',
+        'light-background': '#F9F9FF',
+        'light-on-background': '#1A1C20',
+        'light-surface': '#F9F9FF',
+        'light-surface-dim': '#D9D9DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-beige': '#F7F1E5',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F9',
+        'light-surface-container': '#EDEDF3',
+        'light-surface-container-high': '#E8E8EE',
+        'light-surface-container-highest': '#E2E2E8',
+        'light-on-surface': '#1A1C20',
+        'light-surface-variant': '#DFE2EE',
+        'light-on-surface-variant': '#424750',
+        'light-outline': '#737781',
+        'light-outline-variant': '#C2C6D2',
+        'light-inverse-surface': '#2E3035',
+        'light-inverse-on-surface': '#F0F0F6',
+        'light-inverse-primary': '#A7C8FF',
+        'dark-primary': '#A7C8FF',
+        'dark-on-primary': '#003061',
+        'dark-primary-container': '#134B8A',
+        'dark-on-primary-container': '#93BDFF',
+        'dark-secondary': '#F5BC77',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#653E02',
+        'dark-on-secondary-container': '#E2AB67',
+        'dark-tertiary': '#FFB3AE',
+        'dark-on-tertiary': '#68000C',
+        'dark-tertiary-container': '#95131D',
+        'dark-on-tertiary-container': '#FFA29D',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690004',
+        'dark-error-container': '#930009',
+        'dark-on-error-container': '#FFDAD5',
+        'dark-background': '#111318',
+        'dark-on-background': '#E2E2E8',
+        'dark-surface': '#111318',
+        'dark-surface-dim': '#111318',
+        'dark-surface-bright': '#37393E',
+        'dark-surface-beige': '#1E1B16',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#1A1C20',
+        'dark-surface-container': '#1E2024',
+        'dark-surface-container-high': '#282A2E',
+        'dark-surface-container-highest': '#333539',
+        'dark-on-surface': '#E2E2E8',
+        'dark-surface-variant': '#424750',
+        'dark-on-surface-variant': '#C2C6D2',
+        'dark-outline': '#8C919B',
+        'dark-outline-variant': '#424750',
+        'dark-inverse-surface': '#E2E2E8',
+        'dark-inverse-on-surface': '#2E3035',
+        'dark-inverse-primary': '#2E5F9F',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '28px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Tajawal"', 'sans-serif'],
+        'headline': ['"Tajawal"', 'sans-serif'],
+        'title': ['"Tajawal"', 'sans-serif'],
+        'body': ['"Tajawal"', 'sans-serif'],
+        'label': ['"Tajawal"', 'sans-serif'],
+        'mono': ['"Tajawal"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .soft-shadow {
+      box-shadow: 0 2px 14px -2px rgba(0, 52, 104, 0.06);
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-md mx-auto bg-light-surface-container-lowest dark:bg-dark-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Airy Top Bar (No Heavy Colored Header) -->
+    <header class="px-page-margin pt-4 pb-2 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDuTYPKhbcYb4h-etNCmUEB6Lj6pZPxCihZXexUmfonxN8O34lEK5A9PSwdWr-1ON9TbO4Qrt9ae70DKcK6EzM2Qy-yuasd-HB9CYXxUn5b40zW1f3fLwDuAq6Gj-j-ihMmYi37Sw_mEH5sNTsnHMu3pH2P74vusu27j0sonGdRnIr6jG0FdzC_lL86zGGWw0yA0vq-MOCFQ0ClSGRNBBP6cKMr-RilJIwP0iislcnFEVcwBQJEYTv1v24" alt="أحمد محمود" class="w-10 h-10 rounded-full object-cover ring-2 ring-light-surface-container">
+        <div class="flex flex-col">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">صباح الخير، أحمد</span>
+          <div class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">القاهرة</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="../horus-wallet/HorusWallet.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-primary dark:text-dark-primary font-label text-label-sm font-bold tabular-nums">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">account_balance_wallet</span>
+          <span>640 ج.م</span>
+        </a>
+        <button type="button" aria-label="الإشعارات" class="w-10 h-10 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface flex items-center justify-center relative">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">notifications</span>
+          <span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-light-tertiary"></span>
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-gutter-lg px-page-margin pt-2 pb-6">
+
+      <!-- Bold Human Headline + Airbnb/Uber Search Pill -->
+      <section class="flex flex-col gap-3">
+        <h1 data-design-text-token="display-lg-mobile" class="font-headline text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance">
+          نوصلك فين النهاردة؟
+        </h1>
+
+        <a href="../horus-results/HorusResults.html" class="flex items-center justify-between gap-3 bg-light-surface-container-low dark:bg-dark-surface-container rounded-full px-4 py-3.5 soft-shadow hover:bg-light-surface-container transition-colors duration-state-change">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">search</span>
+            </span>
+            <div class="flex flex-col min-w-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">ابحث عن وجهتك أو محطتك</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">الإسكندرية • شرم الشيخ • الغردقة • الأقصر</span>
+            </div>
+          </div>
+          <span class="w-8 h-8 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">tune</span>
+          </span>
+        </a>
+      </section>
+
+      <!-- Bento Grid: Core Services -->
+      <section aria-label="خدمات النورس باص" class="grid grid-cols-2 gap-3">
+        <!-- Large Left/Right Primary Bento Tile -->
+        <a href="../horus-results/HorusResults.html" class="col-span-2 bg-light-primary dark:bg-dark-primary-container rounded-xl p-gutter-md text-light-on-primary flex items-center justify-between gap-3 overflow-hidden relative min-h-32">
+          <div class="flex flex-col gap-1.5 z-10 max-w-48">
+            <span class="inline-flex w-fit items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-on-primary/15 text-light-secondary-container font-label text-label-sm font-bold">
+              VIP • 14 خط
+            </span>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-primary">احجز رحلتك بين المحافظات</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-primary-container">اختيار المقعد فوراً وخصم 20%</span>
+          </div>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBjMqmmbq7DfcLdpCBbVt2OmiF_HdoJm3onhDicodQYhBQZ0AbDi4DK3jWn8Zez2NiFgQEdH89_7_4j3BF8BSyoxNoG-bCyCWwS2ycfVeGJdNCneTly1viA-UxMmMAa0rx7yatt7yjsatqvLl3NvJx8L80Log0Om6pEqx2UH6wbVG6KkHUdxjRu6kr1vqFWICnV8q0FjL05sj28BC6wq8YLeTn-ema8A9u8s-dlXupMlF98O1_AQ0gSSXJh2Q" alt="حافلة النورس باص" class="w-36 h-24 rounded-lg object-cover shadow-md shrink-0">
+        </a>
+
+        <!-- Bento Tile 2: Parcels -->
+        <a href="../horus-parcels/HorusParcels.html" class="bg-light-surface-container-low dark:bg-dark-surface-container rounded-xl p-gutter-md flex flex-col justify-between gap-3 hover:bg-light-surface-container transition-colors duration-state-change">
+          <div class="flex items-center justify-between">
+            <span class="w-10 h-10 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary flex items-center justify-center shadow-sm">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">inventory_2</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full bg-light-secondary-container/40 text-light-on-secondary-container font-label text-label-sm font-bold">نفس اليوم</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">شحن الطرود</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">من الباب للباب</span>
+          </div>
+        </a>
+
+        <!-- Bento Tile 3: Active Ticket -->
+        <a href="../horus-tickets/HorusTickets.html" class="bg-light-surface-container-low dark:bg-dark-surface-container rounded-xl p-gutter-md flex flex-col justify-between gap-3 hover:bg-light-surface-container transition-colors duration-state-change">
+          <div class="flex items-center justify-between">
+            <span class="w-10 h-10 rounded-full bg-success-container text-on-success-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">qr_code_2</span>
+            </span>
+            <span class="font-mono text-label-sm font-bold text-success tabular-nums">08:30 ص</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">تذكرتي • الغردقة</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">مقعد 14A • ألماظة</span>
+          </div>
+        </a>
+      </section>
+
+      <!-- Quick Repeat Routes -->
+      <section aria-label="خطوطك المفضلة" class="flex flex-col gap-3">
+        <div class="flex items-baseline justify-between">
+          <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">أشهر الخطوط اليوم</h2>
+          <a href="../horus-results/HorusResults.html" data-design-text-token="label-md" class="font-label text-label-md text-light-primary dark:text-dark-primary">الجدول الكامل</a>
+        </div>
+
+        <div class="flex flex-col divide-y divide-light-outline-variant/40 dark:divide-dark-outline-variant">
+          <a href="../horus-results/HorusResults.html" class="py-3 flex items-center justify-between gap-3 group">
+            <div class="flex items-center gap-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBbTREan5u1qohSHVgtDuZ5wRSh49gBjhuKcfvX77EL1uCZ1CI_h6C55cThPGvFiozsqtBxXxVh1_JCE3oZAc9JE3azwAQ7zL8DQYotRIGlKxBdla3TAKDG4cBHSXEhFEfWPMCXP6AoT2PIxA5mzVVVPYwaOgQTTHn4fLSH4EhxMS98nDbD29NXG2MOxngwSNNZwr_lCblPF12Z9S9h-i6cgOL4sfV21meg_Fdo14qOtrT-Yk39OaSVQn8" alt="الإسكندرية" class="w-12 h-12 rounded-lg object-cover shrink-0">
+              <div class="flex flex-col">
+                <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">القاهرة ← الإسكندرية</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">كل ساعة • ساعتان و30 د</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-title-md font-bold text-light-primary dark:text-dark-primary tabular-nums">190 ج.م</span>
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">chevron_left</span>
+            </div>
+          </a>
+
+          <a href="../horus-results/HorusResults.html" class="py-3 flex items-center justify-between gap-3 group">
+            <div class="flex items-center gap-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCXpO2a80C1dHOLmtLBd2A4gLk-ILgJsaCW_QpNXzBulw1Da_j1zdC6S2cnYUflN-7-4QAKd2PZsjmmMA5mK8TP1MEjHg5r7cFCV62UkDcmeOf-fQfY4EkVwcc1DG_3irFwopEIIVeY0VDKMUP6yBosqLBNS4Zn6XcrY2Nn2jfvYKXLhJJ-HH5Lesxc7KpjjR9SQoRKKcksjEyjQkAlcCdMFTOK1xTd7aY24ElfEGo6vjNWsQ" alt="شرم الشيخ" class="w-12 h-12 rounded-lg object-cover shrink-0">
+              <div class="flex flex-col">
+                <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">القاهرة ← شرم الشيخ</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">VIP رويال • 6 ساعات</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-title-md font-bold text-light-primary dark:text-dark-primary tabular-nums">450 ج.م</span>
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">chevron_left</span>
+            </div>
+          </a>
+
+          <a href="../horus-results/HorusResults.html" class="py-3 flex items-center justify-between gap-3 group">
+            <div class="flex items-center gap-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAMz5ju9Y-Pgn1Rz3E1m-N0vPonBCUN_7BGPEJOyk65K2DFk3QoVdn8zF3JwkNsbyda-2IDiCpeJABuZTMB1tu-JNB0DC7lCyZsuiI6aY9642M4cBfCbgiHct8KXRYYB2bmc89ObqFLIY3ZXm0Gl5f2lGBSI4EFzf-izRFdgjW5fQeZ7wxFaZMSXl4wvbHTBBhIryg1jV4oMNvl_TSRlL5x9xTegoAohsA480w0LRrFhW87LocUpgQ" alt="الغردقة" class="w-12 h-12 rounded-lg object-cover shrink-0">
+              <div class="flex flex-col">
+                <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">القاهرة ← الغردقة</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">مباشر • 5 ساعات و30 د</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-title-md font-bold text-light-primary dark:text-dark-primary tabular-nums">420 ج.م</span>
+              <span class="material-symbols-outlined text-title-md text-light-on-surface-variant" aria-hidden="true">chevron_left</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Minimal Promo Strip -->
+      <a href="../horus-offers/HorusOffers.html" class="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container p-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="w-10 h-10 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">redeem</span>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">خصم 20% على رحلتك الجاية</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">استخدم كود NOURAS20 عند الدفع</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">arrow_back</span>
+      </a>
+
+    </main>
+
+    <!-- Bottom Nav -->
+    <nav aria-label="التنقل الرئيسي" class="mt-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-t border-light-outline-variant/40 dark:border-dark-outline-variant px-2 py-2">
+      <div class="grid grid-cols-5 gap-1">
+        <a href="NourasHomeBento.html" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-light-primary/10 text-light-primary dark:text-dark-primary">
+          <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm font-bold">الرئيسية</span>
+        </a>
+        <a href="../horus-tickets/HorusTickets.html" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">confirmation_number</span>
+          <span class="font-label text-label-sm">تذاكري</span>
+        </a>
+        <a href="../horus-offers/HorusOffers.html" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_offer</span>
+          <span class="font-label text-label-sm">العروض</span>
+        </a>
+        <a href="../horus-stations/HorusStations.html" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">location_on</span>
+          <span class="font-label text-label-sm">المحطات</span>
+        </a>
+        <a href="../horus-profile/HorusProfile.html" class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+          <span class="font-label text-label-sm">حسابي</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>
